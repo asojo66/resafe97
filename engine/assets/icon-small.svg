@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs>
+  <linearGradient id="door" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3f8a7c"/><stop offset=".5" stop-color="#1d5149"/><stop offset="1" stop-color="#0b2623"/></linearGradient>
+  <linearGradient id="copper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd2a0"/><stop offset=".35" stop-color="#c8763a"/><stop offset=".7" stop-color="#6d3214"/><stop offset="1" stop-color="#c47a45"/></linearGradient>
+  <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b8"/><stop offset=".4" stop-color="#dba737"/><stop offset=".75" stop-color="#7d5410"/><stop offset="1" stop-color="#e3b653"/></linearGradient>
+  <linearGradient id="brass2" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff0b0"/><stop offset=".5" stop-color="#cf9a2e"/><stop offset="1" stop-color="#7a5110"/></linearGradient>
+  <radialGradient id="dial" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="#4a4f57"/><stop offset=".5" stop-color="#1d2025"/><stop offset="1" stop-color="#08090b"/></radialGradient>
+  <radialGradient id="knob" cx=".35" cy=".28" r=".9"><stop offset="0" stop-color="#fff6cd"/><stop offset=".45" stop-color="#e6b448"/><stop offset="1" stop-color="#8b5d13"/></radialGradient>
+  <linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a5c"/><stop offset="1" stop-color="#c81e14"/></linearGradient>
+</defs>
+<rect x="4" y="4" width="248" height="248" rx="50" fill="url(#copper)"/><rect x="22" y="22" width="212" height="212" rx="36" fill="url(#door)"/>
+<circle cx="128" cy="128" r="92" fill="url(#brass)"/><circle cx="128" cy="128" r="74" fill="url(#dial)"/>
+<path d="M174.67 81.33 L163.36 92.64" stroke="#f4ead0" stroke-width="11"/>
+<path d="M194.00 128.00 L178.00 128.00" stroke="#f4ead0" stroke-width="11"/>
+<path d="M174.67 174.67 L163.36 163.36" stroke="#f4ead0" stroke-width="11"/>
+<path d="M128.00 194.00 L128.00 178.00" stroke="#f4ead0" stroke-width="11"/>
+<path d="M81.33 174.67 L92.64 163.36" stroke="#f4ead0" stroke-width="11"/>
+<path d="M62.00 128.00 L78.00 128.00" stroke="#f4ead0" stroke-width="11"/>
+<path d="M81.33 81.33 L92.64 92.64" stroke="#f4ead0" stroke-width="11"/>
+<circle cx="128" cy="128" r="36" fill="url(#knob)"/>
+<path d="M98 14 H158 L128 78 Z" fill="url(#red)" stroke="#3a0805" stroke-width="5" stroke-linejoin="round"/>
+</svg>

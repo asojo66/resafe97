@@ -1,0 +1,33 @@
+# Everything is ignored; only the code and its documentation are allowed in.
+# This way no game file, saved game or third-party tool can slip in by accident.
+/*
+!/.gitignore
+!/README.md
+
+!/docs/
+/docs/*
+!/docs/*.md
+
+!/tools/
+/tools/*
+!/tools/*.py
+
+!/engine/
+/engine/*
+!/engine/Cargo.toml
+!/engine/Cargo.lock
+!/engine/build.rs
+!/engine/assets/
+/engine/assets/*
+!/engine/assets/icon*.svg
+!/engine/assets/icon.ico
+!/engine/src/
+!/engine/tests/
+
+# Only Rust code inside src and tests
+/engine/src/**/*
+!/engine/src/**/
+!/engine/src/**/*.rs
+/engine/tests/**/*
+!/engine/tests/**/
+!/engine/tests/**/*.rs
