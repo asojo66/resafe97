@@ -103,6 +103,8 @@ pub struct Sprite {
     pub w: u16,
     pub h: u16,
     pub stretch: bool,
+    /// It leaves its picture behind when it moves.
+    pub trails: bool,
     /// Foreground and background colour indices.
     pub color: (u8, u8),
 }
@@ -396,7 +398,7 @@ fn score(d: &[u8]) -> Option<Score> {
         // the first two records are the special channels (tempo, script, sound...)
         frames.push(buf.chunks_exact(rec).skip(2).map(|s| {
             let g = |o| u16be(s, o).unwrap();
-            Sprite { kind: s[0], ink: s[1] & 0x3F, lib: g(2), member: g(4), script: (g(6), g(8)), y: g(12) as i16, x: g(14) as i16, h: g(16), w: g(18), stretch: s[1] & 0x80 != 0, color: (s[10], s[11]) }
+            Sprite { kind: s[0], ink: s[1] & 0x3F, lib: g(2), member: g(4), script: (g(6), g(8)), y: g(12) as i16, x: g(14) as i16, h: g(16), w: g(18), stretch: s[1] & 0x80 != 0, trails: s[1] & 0x40 != 0, color: (s[10], s[11]) }
         }).collect());
         p += n;
     }

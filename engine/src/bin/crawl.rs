@@ -30,10 +30,12 @@ fn main() {
     let filter = std::env::args().nth(1).unwrap_or_default().to_uppercase();
     let mut rooms: Vec<String> = std::fs::read_dir("../extracted/iso/MEDIA").unwrap().flatten().map(|f| f.file_name().to_string_lossy().to_uppercase())
         .filter(|n| n.len() == 3 && n.starts_with('R') && n.contains(&filter)).collect();
-    rooms.sort();
+    // the longest ones first, so that none is left alone at the end
+    rooms.sort_by_key(|r| std::cmp::Reverse(std::fs::metadata(format!("../extracted/iso/MEDIA/{r}/{r}.MOV")).map_or(0, |m| m.len())));
     let jobs = std::sync::Mutex::new(rooms.into_iter());
     let out = std::sync::Mutex::new(BTreeMap::new());
-    std::thread::scope(|sc| for _ in 0..8 {
+    let threads = std::thread::available_parallelism().map_or(8, |n| n.get());
+    std::thread::scope(|sc| for _ in 0..threads {
         sc.spawn(|| loop {
             let Some(r) = jobs.lock().unwrap().next() else { break };
             let t = std::panic::catch_unwind(|| room(&r)).unwrap_or_else(|_| "PANIC".into());

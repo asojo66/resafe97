@@ -8,6 +8,8 @@ pub mod platform;
 mod qtvr;
 mod render;
 mod the;
+mod transition;
+mod tweaks;
 
 use crate::{audio::Pcm, director::{kind, Special}, lingo::{parse::*, value::*}, video::{Clip, Reel}};
 use assets::*;
@@ -59,6 +61,9 @@ pub struct Channel {
     pub stretch: bool,
     pub color: (u8, u8),
     trails: bool,
+    /// Pictures left behind by a sprite with trails, and the last one drawn with its position.
+    stamps: Vec<render::Item>,
+    last: Option<((i32, i32), render::Item)>,
     cursor: Option<Value>,
     pub video: Option<Video>,
 }
@@ -157,13 +162,17 @@ pub struct Player {
     changed: bool,
     last_pump: f64,
     last_update: f64,
-    transition: f64,
+    transition: Option<transition::Transition>,
     fading: bool,
     /// (channel, start, duration) of `sound fadeOut`.
     fades: Vec<(Voice, f64, f64)>,
     /// Channel of the panorama being dragged.
     grab: Option<usize>,
     last_key: f64,
+    /// Videos created so far: tells apart two that take turns in a channel.
+    videos: u64,
+    /// Field of view chosen by the player: it stays when moving to another place.
+    zoom: f32,
     fonts: Vec<fontdue::Font>,
     text_images: HashMap<(usize, usize, u16, (i32, i32)), render::TextImage>,
 }
@@ -178,7 +187,7 @@ impl Player {
             update_lock: false, mouse_script: String::new(), key_script: String::new(), timer: 0.0, sound_level: 7, sounds: HashMap::new(), sound_volume: HashMap::new(),
             pcms: HashMap::new(), ds: vec![], instances: vec![], paused: false, resume: false, cursor: Cursor::Arrow, quit: false, abort: false, depth: 0, trace: vec![],
             parsed: HashMap::new(), exprs: HashMap::new(), rng, log: vec![], verbose: false,
-            fb: vec![0; WIN.0 * WIN.1], drawn: vec![], changed: true, last_pump: 0.0, last_update: 0.0, transition: 0.0, fading: false, fades: vec![], grab: None, last_key: 0.0, fonts: render::fonts(), text_images: HashMap::new(),
+            fb: vec![0; WIN.0 * WIN.1], drawn: vec![], changed: true, last_pump: 0.0, last_update: 0.0, transition: None, fading: false, fades: vec![], grab: None, last_key: 0.0, videos: 0, zoom: qtvr::FOV, fonts: render::fonts(), text_images: HashMap::new(),
         };
         p.load_movie("SC_ENG", &Value::Int(1))?;
         Ok(p)
@@ -298,9 +307,7 @@ impl Player {
             for (i, id) in s.sound.iter().enumerate() {
                 if id.1 != 0 { self.puppet_sound(i + 1, *id) }
             }
-            if s.transition.1 != 0 {
-                self.transition = self.transition_secs(s.transition).clamp(0.0, 1.0);
-            }
+            if s.transition.1 != 0 { self.transition = self.transition_of(s.transition) }
         }
         if !self.update_lock { self.render() }
         let outer = std::mem::replace(&mut self.entering, true);
@@ -312,15 +319,17 @@ impl Player {
         let file = self.movie.libs[0].file.clone();
         let Some(fr) = file.dir.score.frames.get(self.frame - 1) else { return };
         for (i, s) in fr.iter().enumerate().take(CHANNELS) {
+            if self.ch[i + 1].puppet { continue }
+            let member = self.kept((s.lib.max(1), s.member));
             let c = &mut self.ch[i + 1];
-            if c.puppet { continue }
-            c.member = if s.member == 0 { (0, 0) } else { (s.lib.max(1), s.member) };
+            c.member = member;
             c.script = if s.script.1 == 0 { (0, 0) } else { (s.script.0.max(1), s.script.1) };
             c.ink = s.ink;
             c.loc = (s.x as i32, s.y as i32);
             // without the stretch flag, Director uses the member's size even if the score says otherwise
             c.size = file_size(&self.movie.libs, c.member).filter(|_| !s.stretch).unwrap_or((s.w as i32, s.h as i32));
             c.stretch = s.stretch;
+            c.trails = s.trails;
             c.color = s.color;
             self.sync_video(i + 1);
         }
@@ -367,7 +376,14 @@ impl Player {
         l.file.libs[l.index].scripts.get(&id.1).cloned()
     }
 
+    /// The member, or nothing if it is empty or a control this version does without.
+    fn kept(&self, id: MemberId) -> MemberId {
+        let gone = |m: &crate::director::Member| tweaks::removed(&self.movie.libs[id.0 as usize - 1].file.name, &m.name);
+        if id.1 == 0 || self.member(id).is_some_and(gone) { (0, 0) } else { id }
+    }
+
     fn set_member(&mut self, c: usize, id: MemberId) {
+        let id = if self.member(id).is_some() { self.kept(id) } else { id };
         // the number is stored even if there is no such member: some scripts overshoot and then correct it
         let size = self.member(id).map(|m| m.size);
         let s = &mut self.ch[c];
@@ -436,7 +452,8 @@ impl Player {
         // the first picture must be ready before the frame is drawn, or it flashes black
         if let Some(Err(e)) = reel.as_mut().map(|r| clip.seek(r, clip.sample_at(0.0))) { self.note(e); reel = None }
         let now = self.plat.now();
-        self.ch[c].video = Some(Video { member: id, clip, reel, t: 0.0, rate: 0.0, base: now, looped: flags & 0x10 != 0, ver: 0 });
+        self.videos += 1;
+        self.ch[c].video = Some(Video { member: id, clip, reel, t: 0.0, rate: 0.0, base: now, looped: flags & 0x10 != 0, ver: self.videos << 32 });
         if flags & 0x100 == 0 { self.set_rate(c, 1.0) }
     }
 
@@ -499,6 +516,8 @@ impl Player {
     }
 
     fn start_sound(&mut self, v: Voice, pcm: Rc<Pcm>, looped: bool, from: f64) {
+        // a fade of the previous sound must not cut this one
+        self.fades.retain(|f| f.0 != v);
         let end = if looped { f64::INFINITY } else { self.plat.now() + (pcm.seconds() - from).max(0.0) };
         let g = self.gain(v);
         self.plat.play(v, &pcm, looped, from, g);
@@ -506,6 +525,7 @@ impl Player {
     }
 
     fn stop_sound(&mut self, v: Voice) {
+        self.fades.retain(|f| f.0 != v);
         if self.sounds.remove(&v).is_some() { self.plat.stop(v) }
     }
 
@@ -554,7 +574,7 @@ impl Player {
         if !self.fading && self.tick_videos() { self.render() }
         for (v, start, len) in self.fades.clone() {
             let k = 1.0 - (self.plat.now() - start) / len;
-            if k <= 0.0 { self.fades.retain(|f| f.0 != v); self.stop_sound(v) } else { let g = self.gain(v); self.plat.volume(v, g * k as f32) }
+            if k <= 0.0 { self.stop_sound(v) } else { let g = self.gain(v); self.plat.volume(v, g * k as f32) }
         }
         self.last_pump = self.plat.now();
         let cur = self.sprite_cursor().unwrap_or(self.cursor.clone());
@@ -568,7 +588,9 @@ impl Player {
                 Event::RightUp => self.input.right = false,
                 Event::Key { ch, code, cmd, alt } => {
                     if !self.input.keys.contains(code) { self.input.keys.push(*code) }
-                    (self.input.key, self.input.code, self.input.cmd, self.input.alt) = (*ch, *code, *cmd, *alt);
+                    (self.input.cmd, self.input.alt) = (*cmd, *alt);
+                    // `the key` is the last character: modifiers do not count
+                    if !matches!(code, 16..=18) { (self.input.key, self.input.code) = (*ch, *code) }
                 }
                 Event::KeyUp(c) => { self.input.keys.retain(|k| k != c); continue }
                 Event::Quit => { self.stop_all(); continue }
@@ -673,10 +695,11 @@ impl Player {
         true
     }
 
-    /// A sprite handles the mouse if it or its member has a mouse handler.
+    /// A sprite receives clicks if it or its member has a script, even an empty one:
+    /// the minesweeper's board is found through `the clickOn` and has nothing else.
     pub fn active(&self, c: usize) -> bool {
         let s = &self.ch[c];
-        [s.script, s.member].iter().filter_map(|id| self.script_of(*id)).any(|s| s.handlers.iter().any(|h| h.name.to_ascii_lowercase().contains("mouse")))
+        [s.script, s.member].iter().any(|id| self.script_of(*id).is_some())
     }
 
     pub fn sprite_at(&self, x: i32, y: i32) -> usize {

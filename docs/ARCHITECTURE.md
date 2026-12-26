@@ -79,7 +79,9 @@ These modules read files and know nothing about the game. Each format is describ
 | `player/the.rs` | properties: `the mouseH`, `the locV of sprite 5`... |
 | `player/builtins.rs` | built-in functions of Director and of the file and sound Xtras |
 | `player/qtvr.rs` | replaces the QuickTime VR Xtra |
-| `player/render.rs` | picture composition, texts and transitions |
+| `player/render.rs` | picture composition, texts and sprite trails |
+| `player/transition.rs` | the stage transitions: wipes, slides and dissolves |
+| `player/tweaks.rs` | deliberate changes to the original game |
 | `player/assets.rs` | finds files from their 1997 paths and caches whatever has been decoded |
 | `player/platform.rs` | the interface with the outside, and a windowless version for tests |
 | `player/driver.rs` | drives games with text commands, for tests |
@@ -137,6 +139,9 @@ runs `enterFrame`.
 3. The script of the member shown by the sprite.
 4. The frame's script.
 5. The movie scripts.
+
+The sprite that receives the click, which is also `the clickOn`, is the topmost one under the mouse that has a script of its own or in
+its member, even an empty one. The minesweeper depends on it: its board is a sprite whose script has no handlers.
 
 **`go` behaves in two ways.** To another frame of the same movie it acts at once: the rest of the handler already sees the new
 sprites. To another movie it is stored in `pending`, and the movie is loaded once the running scripts finish. `play` works the same way
@@ -276,6 +281,10 @@ the Windows folder (`render::fonts`).
 Each of these caused a bug in some puzzle:
 
 - Sprites without the stretch flag use the member's size, not the one stored in the score.
+- A sprite with **trails** leaves its picture behind when it moves. The minesweeper draws its hundred tiles with a single sprite.
+- Adding a number to a text that is not a number leaves the text as it is. It is not confirmed that Director did this, but the
+  minesweeper adds 1 to the neighbours of each mine, which may be mines (`"*"`) themselves.
+- Some panorama links have a field of view of 0, such as the one out of the phone box.
 - `the memberNum of sprite` accepts numbers of members that do not exist: some scripts overshoot and fix it on the next line.
 - `go(the frame)` inside `enterFrame` must not enter the frame again.
 - 16 and 32-bit pictures are only stored in planes when compressed.
@@ -290,6 +299,9 @@ Each of these caused a bug in some puzzle:
 - The inventory scrolls by time. In the original it depended on the speed of the PC and was impossible to control on fast computers.
 - Printing the certificate saves a BMP file.
 - The discarding of clicks during long waits and the smoothness when looking around were tuned by hand.
-- QTVR image quality (`QTVRSetQuality`) and the partial/full correction mode are accepted but change nothing: full correction is always
-  used.
-- Director's transitions are replaced by a crossfade of the same length, up to one second.
+- Panoramas are always drawn with full correction. The partial/full option is gone from the menu and from the game's frame:
+  `tweaks.rs` keeps its buttons off the stage and patches the backgrounds where they were painted when it loads them. The Xtra's
+  `QTVRSetWarpMode` and `QTVRSetQuality` are accepted but change nothing.
+- The zoom belongs to the player (`Player::zoom`): it stays when walking, changing rooms and leaving a puzzle. The original went back to
+  56 degrees, or to whatever the link or the script said. `QTVRSetFOV` is therefore ignored.
+- Dissolves are crossfades instead of loose pixels, and no transition lasts more than one second.

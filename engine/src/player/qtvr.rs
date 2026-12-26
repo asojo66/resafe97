@@ -2,6 +2,9 @@
 use super::*;
 use crate::{pano::{self, NodeImage, PanoMovie, View}, video::Navg};
 
+/// Usual field of view, in degrees.
+pub const FOV: f32 = 56.0;
+
 pub enum Kind {
     Pano { movie: PanoMovie, node: u32, img: Rc<NodeImage>, view: View },
     Obj { clip: Rc<Clip>, reel: Reel, nav: Navg, h: f64, v: f64 },
@@ -134,7 +137,7 @@ impl Player {
             Ok(m) => {
                 let n = m.nodes.first().ok_or("panorama without nodes")?;
                 let (node, img) = (n.id, Rc::new(m.load(n.id)?));
-                let view = View { fov: 56.0, ..n.view }.clamp(m.vpan);
+                let view = View { fov: self.zoom, ..n.view }.clamp(m.vpan);
                 Kind::Pano { movie: m, node, img, view }
             }
             Err(_) => {
@@ -176,6 +179,7 @@ impl Player {
             _ => {}
         }
         let mut err = None;
+        let zoom = self.zoom;
         let q = self.q(i).unwrap();
         let view = match &q.kind { Some(Kind::Pano { view, .. }) => Some(*view), _ => None };
         let r = match name {
@@ -190,7 +194,8 @@ impl Player {
             "qtvrgetpanangle" => Value::Float(match &q.kind { Some(Kind::Obj { h, .. }) => *h, _ => view.map_or(0.0, |v| v.pan as f64) }),
             "qtvrgettiltangle" => Value::Float(match &q.kind { Some(Kind::Obj { v, .. }) => *v, _ => view.map_or(0.0, |v| v.tilt as f64) }),
             "qtvrsetnodeid" => { err = q.goto(num(1) as u32).err(); Value::Void }
-            "qtvrsetfov" => { q.set_view(|v| v.fov = num(1) as f32); Value::Void }
+            // the scripts only set the usual view or bring back a former one: the player's zoom wins
+            "qtvrsetfov" => { q.set_view(|v| v.fov = zoom); Value::Void }
             "qtvrsetpanangle" => { q.set_view(|v| v.pan = num(1) as f32); Value::Void }
             "qtvrsettiltangle" => { q.set_view(|v| v.tilt = num(1) as f32); Value::Void }
             "qtvrsettransitionmode" => { q.swing = text(1) == "swing"; Value::Void }
@@ -235,7 +240,10 @@ impl Player {
     fn pan(&mut self, i: usize, dp: f32, dt: f32, df: f32) {
         let q = self.q(i).unwrap();
         q.set_view(|v| { v.pan += dp; v.tilt += dt; v.fov += df });
-        if let Some(Kind::Pano { view, .. }) = &q.kind { q.shown = Some(*view) }
+        let Some(Kind::Pano { view, .. }) = &q.kind else { return };
+        let view = *view;
+        q.shown = Some(view);
+        if df != 0.0 { self.zoom = view.fov }
         self.render();
     }
 
@@ -300,6 +308,7 @@ impl Player {
     }
 
     fn click_hotspot(&mut self, i: usize, id: u16) -> Value {
+        let zoom = self.zoom;
         let q = self.q(i).unwrap();
         let Some(Kind::Pano { movie, node, .. }) = &q.kind else { return Value::Int(0) };
         let Some(n) = movie.node(*node) else { return Value::Int(0) };
@@ -308,7 +317,8 @@ impl Player {
         if kind == "link" {
             let Some(l) = n.links.iter().find(|l| l.id as u32 == h.link).cloned() else { return Value::Int(0) };
             if let Err(e) = q.goto(l.node) { self.note(e); return Value::Int(0) }
-            q.set_view(|v| *v = l.view);
+            // a link has its own field of view, sometimes 0 (leaving the phone box): the player's is kept
+            q.set_view(|v| *v = View { fov: zoom, ..l.view });
             self.qtvr_update(i);
             return s(&format!("jump,{id}"));
         }

@@ -102,7 +102,7 @@ The frame always uses the same channels, also inside the puzzles, so the scripts
 | 36, 37 | selection strip and inventory list |
 | 38, 39, 40 | down, up and USE |
 | 41, 42, 43 | hours, minutes and time bar |
-| 44 | partial or full image correction |
+| 44 | partial or full image correction (removed in ReSafe97) |
 | 45 | volume |
 | 46, 47, 48 | enlarged documents and their arrows |
 

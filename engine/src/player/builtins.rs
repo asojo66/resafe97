@@ -1,5 +1,5 @@
 //! Built-in functions of Director and of the Xtras the game uses.
-use super::{interp::Frame, *};
+use super::{interp::Frame, transition::Transition, *};
 use std::cmp::Ordering;
 
 pub const XTRAS: [&str; 4] = ["fileio", "QTVRXtra", "DirectSound", "timextra"];
@@ -100,11 +100,11 @@ impl Player {
             }
             "puppetsprite" => { let c = int(0); if (1..=CHANNELS as i32).contains(&c) { self.ch[c as usize].puppet = arg(1).truth() } Value::Void }
             "puppettransition" => {
-                let secs = match arg(0) {
-                    Value::Member(id) => self.transition_secs(id),
-                    _ => if a.len() > 1 { arg(1).float() / 4.0 } else { 0.5 },
+                self.transition = match arg(0) {
+                    Value::Member(id) => self.transition_of(id),
+                    // number, quarters of a second, step size, only what changes
+                    _ => Some(Transition { kind: int(0) as u8, area: a.len() < 4 || arg(3).truth(), secs: if a.len() > 1 { arg(1).float() / 4.0 } else { 0.5 } }),
                 };
-                self.transition = secs.clamp(0.0, 1.0);
                 Value::Void
             }
             // sound

@@ -42,22 +42,22 @@ pub fn fonts() -> Vec<fontdue::Font> {
     }).collect()
 }
 
+/// Rectangle in pixels of the window (left, top, right, bottom).
+pub type Rect = [i32; 4];
+
 const K: i32 = SCALE as i32;
 
 impl Player {
     pub(super) fn update_stage(&mut self) {
-        // the game's animation loops relied on how slow computers were in 1997
-        let pace = if self.movie.name == "SWEEPER" { 0.0 } else { 0.008 };
-        let left = self.last_update + pace - self.plat.now();
-        if left > 0.0 { self.plat.wait(left) }
+        // the game's animation loops relied on how slow computers were in 1997,
+        // except the minesweeper, which updates the stage once per tile
+        let hurry = self.movie.name == "SWEEPER";
+        let left = self.last_update + 0.008 - self.plat.now();
+        if left > 0.0 && !hurry { self.plat.wait(left) }
         self.last_update = self.plat.now();
         self.tick_videos();
         self.render();
-        self.pump();
-    }
-
-    pub(super) fn transition_secs(&self, id: MemberId) -> f64 {
-        self.member(id).map_or(0.0, |m| m.spec.get(4..6).map_or(0.0, |b| u16::from_be_bytes([b[0], b[1]]) as f64 / 1000.0))
+        if !hurry || self.plat.now() - self.last_pump >= 1.0 / 60.0 { self.pump() }
     }
 
     fn items(&mut self) -> Vec<Item> {
@@ -69,7 +69,10 @@ impl Player {
         }).collect();
         vr.sort();
         for c in 1..self.ch.len() {
-            if let Some((item, over)) = self.item(c) {
+            let item = self.item(c);
+            self.leave_trail(c, item.as_ref().map(|i| &i.0));
+            v.extend(self.ch[c].stamps.iter().cloned());
+            if let Some((item, over)) = item {
                 // direct-to-stage video covers the sprites, except those in the last channels
                 if over { top.push(item) } else { if c == 46 { v.append(&mut top) } v.push(item) }
             }
@@ -94,6 +97,23 @@ impl Player {
         v
     }
 
+    /// A sprite with trails that moves leaves its last picture where it was.
+    fn leave_trail(&mut self, c: usize, now: Option<&Item>) {
+        let s = &mut self.ch[c];
+        if !s.trails || s.member.1 == 0 {
+            s.stamps.clear();
+            s.last = None;
+            return;
+        }
+        let Some(now) = now.filter(|i| matches!(i.src, Src::Image(_))) else { return };
+        if let Some((_, old)) = s.last.replace((s.loc, now.clone())).filter(|(loc, _)| *loc != s.loc) {
+            let r = old.rect;
+            if r[0] < WIN.0 as i32 && r[1] < WIN.1 as i32 && r[2] > 0 && r[3] > 0 { s.stamps.push(old) }
+        }
+        // the new picture replaces what was left in the same place
+        s.stamps.retain(|i| i.rect != now.rect);
+    }
+
     fn item(&mut self, c: usize) -> Option<(Item, bool)> {
         let s = &self.ch[c];
         if !s.visible || s.member.1 == 0 || s.size.0 <= 0 || s.size.1 <= 0 { return None }
@@ -114,7 +134,7 @@ impl Player {
                 let v = self.ch[c].video.as_ref()?;
                 v.reel.as_ref()?;
                 over = flags & 0x20 != 0;
-                (Src::Video(c), v.ver << 16 | id.1 as u64)
+                (Src::Video(c), v.ver)
             }
             kind::SHAPE => if shape.0 == 0 { return None } else { (Src::Fill(crate::director::Dir::system_color(self.ch[c].color.0)), 0) },
             kind::TEXT | kind::BUTTON => (Src::Image(self.text_image(&l, id, size, ink)?), 0),
@@ -172,6 +192,7 @@ impl Player {
         let items = self.items();
         let fade = std::mem::take(&mut self.transition);
         if items == self.drawn { return }
+        let fade = fade.filter(|t| t.secs > 0.0 && !self.fading);
         let mut d = [i32::MAX, i32::MAX, 0, 0];
         let mut grow = |r: &[i32; 4]| d = [d[0].min(r[0]), d[1].min(r[1]), d[2].max(r[2]), d[3].max(r[3])];
         for i in 0..items.len().max(self.drawn.len()) {
@@ -179,7 +200,7 @@ impl Player {
             if a != b { a.into_iter().chain(b).for_each(|x| grow(&x.rect)) }
         }
         let d = [d[0].max(0), d[1].max(0), d[2].min(WIN.0 as i32), d[3].min(WIN.1 as i32)];
-        let old = (fade > 0.0 && !self.fading).then(|| self.fb.clone());
+        let old = fade.map(|t| (t, self.fb.clone()));
         if d[0] < d[2] && d[1] < d[3] {
             let mut fb = std::mem::take(&mut self.fb);
             for y in d[1]..d[3] { fb[y as usize * WIN.0..][d[0] as usize..d[2] as usize].fill(0) }
@@ -188,24 +209,7 @@ impl Player {
             self.changed = true;
         }
         self.drawn = items;
-        if let Some(old) = old { self.crossfade(old, fade) }
-    }
-
-    fn crossfade(&mut self, old: Vec<u32>, secs: f64) {
-        let (new, start) = (self.fb.clone(), self.plat.now());
-        self.fading = true;
-        while !self.abort {
-            let t = (self.plat.now() - start) / secs;
-            if t >= 1.0 { break }
-            let a = (t * 255.0) as u32;
-            for ((d, o), n) in self.fb.iter_mut().zip(&old).zip(&new) { *d = if o == n { *n } else { mix(*o, a << 24 | n & 0xFFFFFF) } }
-            self.changed = true;
-            self.pump();
-            self.plat.wait(0.004);
-        }
-        self.fading = false;
-        self.fb = new;
-        self.changed = true;
+        if let Some((t, old)) = old { if d[0] < d[2] && d[1] < d[3] { self.play_transition(t, old, d) } }
     }
 
     fn draw(&self, fb: &mut [u32], it: &Item, clip: [i32; 4]) {

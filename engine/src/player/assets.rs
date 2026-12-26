@@ -21,6 +21,7 @@ pub struct Lib {
 
 /// A loaded Director file, shared between movies (keeps modified texts).
 pub struct CastFile {
+    pub name: String,
     pub dir: Dir,
     pub libs: Vec<Lib>,
     images: RefCell<HashMap<(usize, u16, Cut), Option<Rc<Image>>>>,
@@ -62,7 +63,8 @@ impl CastFile {
             s.movie = movie;
             libs[li].scripts.insert(num, Rc::new(s));
         }
-        Ok(CastFile { dir, libs, images: Default::default(), sounds: Default::default(), texts: Default::default(), scroll: Default::default(), linked: Default::default() })
+        let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+        Ok(CastFile { name, dir, libs, images: Default::default(), sounds: Default::default(), texts: Default::default(), scroll: Default::default(), linked: Default::default() })
     }
 
     /// Forgets the changes made at run time.
@@ -102,7 +104,9 @@ impl CastFile {
             return Some(Image { w: r.w, h: r.h, px });
         }
         let r = self.dir.bitmap(&self.dir.libs[lib], m).ok().filter(|r| r.w > 0 && r.h > 0)?;
-        let mut px: Vec<u32> = r.px.iter().map(|p| p | 0xFF00_0000).collect();
+        let mut img = Image { w: r.w, h: r.h, px: r.px.iter().map(|p| p | 0xFF00_0000).collect() };
+        super::tweaks::patch(&self.name, &m.name, &mut img);
+        let px = &mut img.px;
         match cut {
             Cut::Opaque => {}
             Cut::White => px.iter_mut().for_each(|p| if *p == !0 { *p = 0 }),
@@ -120,7 +124,7 @@ impl CastFile {
                 }
             }
         }
-        Some(Image { w: r.w, h: r.h, px })
+        Some(img)
     }
 
     pub fn sound(&self, lib: usize, num: u16) -> Option<Rc<Pcm>> {

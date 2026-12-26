@@ -87,7 +87,9 @@ Some puzzles open with a text that waits for a click. Because the clock is virtu
 | `wait S` | lets S seconds of game time go by |
 | `until EXPR` | waits up to 60 seconds for a Lingo expression to become true |
 | `click X Y`, `move X Y`, `drag X1 Y1 X2 Y2` | mouse, in 640x480 coordinates |
+| `rclick X Y` | right button |
 | `key C`, `ctrl C`, `esc` | keyboard |
+| `hold CODE S` | keeps a key down for S seconds: 16 and 17 zoom, 37 to 40 turn |
 | `goto Rxx NODE` | walks through the hotspots to that node |
 | `movie Rxx PUZZLE` | opens a puzzle directly |
 | `hs N` | turns until hotspot N is visible and clicks it |
@@ -95,7 +97,7 @@ Some puzzles open with a text that waits for a click. Because the clock is virtu
 | `do LINGO`, `print EXPR` | runs or evaluates Lingo |
 | `sprites`, `hot` | lists the sprites or the hotspots |
 | `shot F.png` | saves a screenshot |
-| `at S click X Y`, `at S shot F.png` | schedules the action in S seconds, even if a script is blocking |
+| `at S click X Y`, `at S shot F.png` | schedules the action in S seconds (decimals allowed), even if a script or a transition is blocking |
 
 Environment variables:
 
@@ -167,5 +169,4 @@ If the engine needs a piece of data from the game, `tools/prepare.py` must extra
 - Complete a whole game and check the solution of every puzzle.
 - Try other editions and languages. The scripts provide for English, Italian, German, Swedish, Spanish, French and Dutch.
 - Linux and macOS: the engine looks for the fonts in the Windows folder.
-- The "partial" image correction mode, which currently changes nothing.
 - Check whether saved games can be exchanged with the original program.

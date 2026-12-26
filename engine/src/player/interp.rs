@@ -317,6 +317,8 @@ fn binary(op: Op, x: &Value, y: &Value) -> Value {
         return Value::list(a.v.borrow().iter().map(|v| binary(op, v, y)).collect());
     }
     match op {
+        // the minesweeper adds 1 to the neighbours of a mine even if they are mines ("*"), which must stay
+        Op::Add if matches!((x, y), (Value::Str(t), Value::Int(_)) if !t.trim().is_empty() && x.num().is_none()) => x.clone(),
         Op::Add => num(i32::wrapping_add, |a, c| a + c),
         Op::Sub => num(i32::wrapping_sub, |a, c| a - c),
         Op::Mul => num(i32::wrapping_mul, |a, c| a * c),

@@ -13,6 +13,8 @@ struct Desktop {
     sinks: HashMap<Voice, Sink>,
     saves: PathBuf,
     down: [bool; 2],
+    /// Codes of the keys held down.
+    keys: Vec<i32>,
     mouse: (i32, i32),
     dirty: bool,
     /// Last redraw: repeated now and then in case the window was covered or off screen.
@@ -76,13 +78,28 @@ fn set_icon(win: &Window) {
     }
 }
 
+/// Is a mouse button really down? The window misses the release if it happens outside it.
+#[cfg(windows)]
+fn pressed(button: usize) -> bool {
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetAsyncKeyState(key: i32) -> i16;
+        fn GetSystemMetrics(index: i32) -> i32;
+    }
+    const SM_SWAPBUTTON: i32 = 23;
+    // SAFETY: plain Win32 queries; keys 1 and 2 are the physical left and right buttons
+    unsafe { GetAsyncKeyState(1 + (button as i32 ^ (GetSystemMetrics(SM_SWAPBUTTON) != 0) as i32)) < 0 }
+}
+#[cfg(not(windows))]
+fn pressed(_: usize) -> bool { true }
+
 impl Desktop {
     fn new(saves: PathBuf) -> Result<Desktop, String> {
         let win = Window::new("ReSafe97", WIN.0, WIN.1, WindowOptions { resize: true, scale_mode: minifb::ScaleMode::AspectRatioStretch, ..Default::default() }).map_err(|e| e.to_string())?;
         #[cfg(windows)]
         set_icon(&win);
         let audio = OutputStreamBuilder::open_default_stream().ok().map(|mut s| { s.log_on_drop(false); s });
-        Ok(Desktop { win, start: Instant::now(), audio, sinks: HashMap::new(), saves, down: [false; 2], mouse: (-1, -1), dirty: true, drawn: 0.0, cursor: 0, wheel: None, buf: vec![0; WIN.0 * WIN.1] })
+        Ok(Desktop { win, start: Instant::now(), audio, sinks: HashMap::new(), saves, down: [false; 2], keys: vec![], mouse: (-1, -1), dirty: true, drawn: 0.0, cursor: 0, wheel: None, buf: vec![0; WIN.0 * WIN.1] })
     }
 
     /// Mouse position in stage coordinates (the window can be resized).
@@ -138,13 +155,23 @@ impl Platform for Desktop {
         if r.is_err() || !self.win.is_open() { return vec![Event::Quit] }
         let mouse = self.position();
         if mouse != self.mouse { self.mouse = mouse; ev.push(Event::Move(mouse.0, mouse.1)) }
+        let inside = self.win.get_unscaled_mouse_pos(MouseMode::Discard).is_some();
         for (i, b, d, u) in [(0, MouseButton::Left, Event::Down, Event::Up), (1, MouseButton::Right, Event::RightDown, Event::RightUp)] {
-            let now = self.win.get_mouse_down(b);
+            let now = self.win.get_mouse_down(b) && (inside || pressed(i));
             if now != self.down[i] { self.down[i] = now; ev.push(if now { d } else { u }) }
         }
-        let (cmd, alt) = (self.win.is_key_down(Key::LeftCtrl) || self.win.is_key_down(Key::RightCtrl), self.win.is_key_down(Key::LeftAlt));
-        for (ch, code) in self.win.get_keys_pressed(KeyRepeat::No).into_iter().filter_map(translate) { ev.push(Event::Key { ch, code, cmd, alt }) }
-        for (_, code) in self.win.get_keys_released().into_iter().filter_map(translate) { ev.push(Event::KeyUp(code)) }
+        let new = self.win.get_keys_pressed(KeyRepeat::No);
+        let codes: Vec<(char, i32)> = new.iter().copied().filter_map(translate).collect();
+        self.keys.extend(codes.iter().map(|k| k.1));
+        let (cmd, alt) = (self.keys.contains(&17), self.keys.contains(&18));
+        // the window library swallows Alt+F4
+        if alt && new.contains(&Key::F4) { return vec![Event::Quit] }
+        ev.extend(codes.into_iter().map(|(ch, code)| Event::Key { ch, code, cmd, alt }));
+        let mut up: Vec<i32> = self.win.get_keys_released().into_iter().filter_map(translate).map(|k| k.1).collect();
+        // nobody reports the release of a key after switching to another window (Alt+Tab)
+        if !self.win.is_active() { up.append(&mut self.keys) }
+        self.keys.retain(|k| !up.contains(k));
+        ev.extend(up.into_iter().map(Event::KeyUp));
         let now = self.now();
         if let Some((code, _)) = self.wheel.filter(|w| now > w.1) { self.wheel = None; ev.push(Event::KeyUp(code)) }
         if let Some((_, dy)) = self.win.get_scroll_wheel().filter(|w| w.1 != 0.0) {

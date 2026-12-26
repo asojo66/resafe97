@@ -126,12 +126,15 @@ The first two records are the special channels:
 | 12, 14 | transition |
 | 21 | tempo |
 
+The transition is a cast member whose data are: 0, step size, type (Director's number, 1 to 52), flags (bit 0: the whole stage instead
+of only what changes) and duration in milliseconds (u16).
+
 From the third one on there is one per sprite:
 
 | Field | Type | Meaning |
 |---|---|---|
 | 0 | u8 | type |
-| 1 | u8 | ink in the low 6 bits; the high bit means it is stretched |
+| 1 | u8 | ink in the low 6 bits; `0x40` means it leaves trails and `0x80` that it is stretched |
 | 2, 4 | u16 | member: library, number |
 | 6, 8 | u16 | script: library, number |
 | 10, 11 | u8 | foreground and background colours |

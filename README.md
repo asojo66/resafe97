@@ -53,7 +53,7 @@ directory, next to the executable and in their parent folders; you can also pass
 |---|---|
 | Drag, or arrow keys | look around |
 | Click | move, open, take, use |
-| Wheel, or Shift / Ctrl | zoom in / out |
+| Wheel, or Shift / Ctrl | zoom in / out; the zoom is kept when you move |
 | Esc | skip the intro |
 | MENU button | save, load, pause and quit |
 | Ctrl + S / O / P / Q | save, load, pause and quit, only while exploring |
@@ -91,3 +91,13 @@ Not confirmed yet:
 | [Development guide](docs/DEVELOPMENT.md) | test, debug and add features |
 
 If this is your first visit, start with *Inside the original game* and continue with *How the engine works*.
+
+## License
+
+ReSafe97 is free software under the [GNU General Public License](LICENSE), version 3 or any later version. You may use, study, change
+and share it; if you distribute a modified version, you must do so under the same license and with its source code. It comes with no
+warranty.
+
+The license covers this project's own work: the code, the tools, the icon and the documentation. It does **not** cover Safecracker.
+The game, its files, its trademarks and the short script excerpts quoted in the documentation belong to their respective owners, and
+this license grants no rights over them.

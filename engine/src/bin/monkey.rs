@@ -21,7 +21,8 @@ fn main() {
     movies.sort();
     let jobs = std::sync::Mutex::new(movies.into_iter());
     let out = std::sync::Mutex::new(BTreeMap::new());
-    std::thread::scope(|s| for _ in 0..8 {
+    let threads = std::thread::available_parallelism().map_or(8, |n| n.get());
+    std::thread::scope(|s| for _ in 0..threads {
         s.spawn(|| loop {
             let Some(m) = jobs.lock().unwrap().next() else { break };
             let r = std::panic::catch_unwind(|| one(&m, secs)).unwrap_or_else(|_| "PANIC".into());

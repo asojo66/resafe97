@@ -1,5 +1,5 @@
 //! Drives a windowless game with text commands: used by `play` and by the tests.
-//!   wait S | move X Y | click X Y | drag X1 Y1 X2 Y2 | key C | ctrl C | esc | until EXPR | do LINGO | print EXPR | shot F.png
+//!   wait S | move X Y | click X Y | rclick X Y | drag X1 Y1 X2 Y2 | key C | hold CODE S | ctrl C | esc | until EXPR | do LINGO | print EXPR | shot F.png
 //!   sprites | hot | hs N (hotspot) | sp N (sprite) | cast MEMBER | movie Rxx PUZZLE | goto Rxx NODE | at S click X Y | at S shot F.png
 use super::{assets::Files, platform::*, *};
 use std::cell::RefCell;
@@ -67,6 +67,13 @@ impl Driver {
             "wait" => self.run(r.parse().unwrap()),
             "move" => self.events(vec![Event::Move(n[0], n[1])]),
             "click" => { self.events(vec![Event::Move(n[0], n[1]), Event::Down, Event::Move(n[0], n[1]), Event::Move(n[0], n[1]), Event::Up]); self.run(0.4) }
+            "rclick" => { self.events(vec![Event::Move(n[0], n[1]), Event::RightDown, Event::Move(n[0], n[1]), Event::Move(n[0], n[1]), Event::RightUp]); self.run(0.2) }
+            // keeps a key down: 16 and 17 zoom, 37 to 40 turn
+            "hold" => {
+                self.events(vec![Event::Key { ch: '\0', code: n[0], cmd: false, alt: false }]);
+                self.run(r.split_whitespace().nth(1).unwrap().parse().unwrap());
+                self.events(vec![Event::KeyUp(n[0])]);
+            }
             "drag" => {
                 let mut e = vec![Event::Move(n[0], n[1]), Event::Down];
                 for k in 1..=20 { e.push(Event::Move(n[0] + (n[2] - n[0]) * k / 20, n[1] + (n[3] - n[1]) * k / 20)) }
@@ -121,11 +128,12 @@ impl Driver {
             }
             // "at S click X Y" or "at S shot F.png": happens in S seconds, even if a script is blocking
             "at" => {
-                let t = self.v.borrow().time + n[0] as f64;
                 let w: Vec<&str> = r.split_whitespace().collect();
+                let t = self.v.borrow().time + w[0].parse::<f64>().unwrap();
                 let mut v = self.v.borrow_mut();
                 if w[1] == "shot" { v.later.push((t, Later::Shot(w[2].into()))) } else {
-                    for (k, e) in [Event::Move(n[1], n[2]), Event::Down, Event::Up].into_iter().enumerate() { v.later.push((t + k as f64 * 0.1, Later::Event(e))) }
+                    let n: Vec<i32> = w[2..].iter().map(|x| x.parse().unwrap()).collect();
+                    for (k, e) in [Event::Move(n[0], n[1]), Event::Down, Event::Up].into_iter().enumerate() { v.later.push((t + k as f64 * 0.1, Later::Event(e))) }
                 }
             }
             "do" => self.p.command(r),
