@@ -32,7 +32,7 @@ jobs:
 
       - name: System packages
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config xvfb
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libwayland-dev pkg-config xvfb
 
       - name: Unit tests
         # the tests that need the game skip themselves: there are no game files here
@@ -78,7 +78,7 @@ jobs:
         run: |
           mkdir -p empty/iso/MEDIA
           run=(); [ "$RUNNER_OS" = Linux ] && run=(xvfb-run -a)
-          "${run[@]}" "$dir/resafe97" empty 2> errors.txt & pid=$!
+          "${run[@]}" "$dir/resafe97" empty > errors.txt 2>&1 & pid=$!
           sleep 10; kill $pid 2>/dev/null || true
           cat errors.txt; grep -qi "system_win.pal" errors.txt
 

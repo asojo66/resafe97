@@ -48,7 +48,7 @@ the executable and in their parent folders; you can also pass its path as the fi
 | System | Notes |
 |---|---|
 | Windows 10 or 11, 64-bit | the program is not signed: if SmartScreen appears, choose *More info* and *Run anyway* |
-| Linux, 64-bit | needs X11 or XWayland, ALSA and a font such as Liberation Sans or DejaVu Sans; the dialogs use the desktop portal and `zenity` |
+| Linux, 64-bit | needs X11 or XWayland, `libwayland-client`, ALSA and a font such as Liberation Sans or DejaVu Sans; the dialogs use the desktop portal and `zenity` |
 | macOS 11 or later | the program is not signed: run `xattr -d com.apple.quarantine resafe97` once before opening it |
 
 Only the Windows version has been played so far. The other two are built and started automatically, and reports are welcome.
@@ -66,8 +66,8 @@ Games are saved in `saves/` by default. Anything missing or unsupported is writt
 
 ## Building
 
-You need [Rust](https://rustup.rs). On Linux, also the ALSA headers (`libasound2-dev` on Debian and Ubuntu). Prepare the data as
-explained above, with `Safecracker/` at the root of the repository, and run:
+You need [Rust](https://rustup.rs). On Linux, also the ALSA and Wayland headers (`libasound2-dev` and `libwayland-dev` on Debian and
+Ubuntu). Prepare the data as explained above, with `Safecracker/` at the root of the repository, and run:
 
 ```
 cd engine
