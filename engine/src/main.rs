@@ -168,8 +168,9 @@ impl Platform for Desktop {
         if alt && new.contains(&Key::F4) { return vec![Event::Quit] }
         ev.extend(codes.into_iter().map(|(ch, code)| Event::Key { ch, code, cmd, alt }));
         let mut up: Vec<i32> = self.win.get_keys_released().into_iter().filter_map(translate).map(|k| k.1).collect();
-        // nobody reports the release of a key after switching to another window (Alt+Tab)
-        if !self.win.is_active() { up.append(&mut self.keys) }
+        // nobody reports the release of a key after switching to another window (Alt+Tab).
+        // On macOS the library answers the opposite of what it should, so it cannot be asked
+        if !cfg!(target_os = "macos") && !self.win.is_active() { up.append(&mut self.keys) }
         self.keys.retain(|k| !up.contains(k));
         ev.extend(up.into_iter().map(Event::KeyUp));
         let now = self.now();
@@ -217,7 +218,7 @@ fn data_dir() -> Option<PathBuf> {
 }
 
 fn run() -> Result<(), String> {
-    let data = data_dir().ok_or("Cannot find the \"extracted\" folder with the game data.\nCreate it with: python tools/prepare.py")?;
+    let data = data_dir().ok_or("Cannot find the \"extracted\" folder with the game data.\nThe README explains how to create it with tools/prepare.py.")?;
     let root = data.parent().unwrap_or(Path::new(".")).to_path_buf();
     let desk = Desktop::new(std::path::absolute(root.join("saves")).unwrap_or(root.join("saves")))?;
     let mut p = Player::new(Files::new(&data)?, Box::new(desk))?;
@@ -227,5 +228,10 @@ fn run() -> Result<(), String> {
 }
 
 fn main() {
-    if let Err(e) = run() { message(&e); std::process::exit(1) }
+    if std::env::args().nth(1).as_deref() == Some("--version") { return println!("ReSafe97 {}", env!("CARGO_PKG_VERSION")) }
+    if let Err(e) = run() {
+        eprintln!("{e}");
+        message(&e);
+        std::process::exit(1)
+    }
 }

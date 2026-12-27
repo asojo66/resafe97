@@ -273,8 +273,8 @@ two implementations:
 - **`Virtual`** (`platform.rs`): no window, no sound and **its own clock**. Each query advances a few milliseconds, so ten minutes of
   play are simulated in seconds. All the tests are built on it.
 
-To bring the game to another system you need another implementation of `Platform` and a source of fonts, which are currently read from
-the Windows folder (`render::fonts`).
+To bring the game to another system you need another implementation of `Platform` and a source of fonts. `render::fonts` looks for Arial
+or a similar one in the folders where Windows, Linux and macOS keep them.
 
 ## Behaviour that must be preserved
 

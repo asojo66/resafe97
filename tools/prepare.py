@@ -103,7 +103,8 @@ def main():
     (movies / "sc_eng.dxr").write_bytes(projector_movie(exe))
     for f in (out / "iso/MEDIA").rglob("*"):
         if f.suffix.upper() in (".DXR", ".CXT"):
-            shutil.copy(f, movies / f"{f.parent.name}_{f.name}")
+            # a mounted CD may show its names in lower case, and the engine expects upper case
+            shutil.copy(f, movies / f"{f.parent.name}_{f.name}".upper())
 
     def decompile(movie):
         # Main_eng exists both as a movie and as a cast: the cast goes to Main_eng_cxt

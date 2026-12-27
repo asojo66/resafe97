@@ -35,11 +35,38 @@ pub struct TextImage {
     pub img: Rc<Image>,
 }
 
+/// Arial or the closest thing the system has: normal and bold.
+const FONTS: [(&str, &str); 8] = [
+    ("arial.ttf", "arialbd.ttf"),
+    ("arial.ttf", "arial bold.ttf"),
+    ("liberationsans-regular.ttf", "liberationsans-bold.ttf"),
+    ("arimo-regular.ttf", "arimo-bold.ttf"),
+    ("nimbussans-regular.otf", "nimbussans-bold.otf"),
+    ("freesans.ttf", "freesansbold.ttf"),
+    ("dejavusans.ttf", "dejavusans-bold.ttf"),
+    ("notosans-regular.ttf", "notosans-bold.ttf"),
+];
+
+/// Where each system keeps its fonts.
+fn font_dirs() -> Vec<PathBuf> {
+    if cfg!(windows) { return vec![PathBuf::from(std::env::var("WINDIR").unwrap_or("C:\\Windows".into())).join("Fonts")] }
+    let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
+    ["/System/Library/Fonts", "/Library/Fonts", "/usr/share/fonts", "/usr/local/share/fonts", "/run/current-system/sw/share/X11/fonts"].iter().map(PathBuf::from)
+        .chain([home.join("Library/Fonts"), home.join(".local/share/fonts"), home.join(".fonts")]).collect()
+}
+
 pub fn fonts() -> Vec<fontdue::Font> {
-    let dir = std::env::var("WINDIR").unwrap_or("C:\\Windows".into());
-    ["arial.ttf", "arialbd.ttf"].iter().filter_map(|f| {
-        fontdue::Font::from_bytes(std::fs::read(format!("{dir}\\Fonts\\{f}")).ok()?, Default::default()).ok()
-    }).collect()
+    let mut found = HashMap::new();
+    let mut dirs: Vec<(PathBuf, u32)> = font_dirs().into_iter().map(|d| (d, 0)).collect();
+    while let Some((dir, depth)) = dirs.pop() {
+        for p in std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()) {
+            // the limit avoids endless symbolic links
+            if p.is_dir() { if depth < 5 { dirs.push((p, depth + 1)) } } else if let Some(n) = p.file_name() { found.insert(n.to_string_lossy().to_lowercase(), p); }
+        }
+    }
+    let load = |n: &str| fontdue::Font::from_bytes(std::fs::read(found.get(n)?).ok()?, Default::default()).ok();
+    // both weights if possible; otherwise, whatever there is
+    FONTS.iter().find_map(|f| Some(vec![load(f.0)?, load(f.1)?])).or_else(|| FONTS.iter().find_map(|f| Some(vec![load(f.0)?]))).unwrap_or_default()
 }
 
 /// Rectangle in pixels of the window (left, top, right, bottom).

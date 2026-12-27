@@ -12,16 +12,13 @@ the original movies, panoramas, videos and sounds with new code.
 > This repository **contains no game files**: no pictures, sounds, scripts or data tables. You need your own copy of the game.
 > ReSafe97 is an unofficial project, not affiliated with the rights holders of Safecracker.
 
-## Requirements
+## Installing
 
-- 64-bit Windows 10 or 11. Other systems have not been tested.
-- [Rust](https://rustup.rs) and Python 3.9 or later (no extra packages).
-- [ProjectorRays](https://github.com/ProjectorRays/ProjectorRays), the Lingo decompiler. Tested with version 0.1.0.
-- The English version of Safecracker for Windows: the CD (or an image of it) and the installed files.
+You need the English version of Safecracker for Windows: the CD (or an image of it) and the installed files.
 
-## Preparing the data
-
-1. Create a `Safecracker/` folder at the root of the repository and copy these files into it:
+1. Download the package for your system from the [releases page](https://github.com/asojo66/resafe97/releases) and extract it to a
+   folder where you can write.
+2. Create a `Safecracker/` folder inside it, next to the program, and copy these files into it:
 
    | File | Comes from |
    |---|---|
@@ -29,8 +26,10 @@ the original movies, panoramas, videos and sounds with new code.
    | `sc_eng.exe` | the installation |
    | `SC_DATA/Main_eng.dxr` and `SC_DATA/Main_eng.cxt` | the installation |
 
-2. Put the ProjectorRays executable in `tools/`.
-3. Run:
+3. Get [ProjectorRays](https://github.com/ProjectorRays/ProjectorRays), the Lingo decompiler, and put its executable in `tools/`.
+   Version 0.1.0 is the one that has been tested. Its authors only publish a program for Windows; on Linux and macOS you have to
+   build it from source.
+4. With [Python](https://www.python.org) 3.9 or later, run this from that folder (`python3` on Linux and macOS):
 
    ```
    python tools/prepare.py
@@ -39,15 +38,20 @@ the original movies, panoramas, videos and sounds with new code.
 This creates `extracted/` (about 800 MB) with everything the engine uses. It should report `61 movies, 1507 scripts`.
 The warning about `MEDIA_DUMMY.CXT` is expected. Use `--game`, `--out` and `--projectorrays` for other paths.
 
-## Building and playing
+`extracted/` is the same on every system, so you can also create it on a Windows computer and copy it.
 
-```
-cd engine
-cargo run --release
-```
+## Playing
 
-From then on you can simply open `engine/target/release/resafe97.exe`. The program looks for the `extracted/` folder in the current
-directory, next to the executable and in their parent folders; you can also pass its path as the first argument.
+Open `resafe97.exe`, or `./resafe97` on Linux and macOS. The program looks for the `extracted/` folder in the current directory, next to
+the executable and in their parent folders; you can also pass its path as the first argument.
+
+| System | Notes |
+|---|---|
+| Windows 10 or 11, 64-bit | the program is not signed: if SmartScreen appears, choose *More info* and *Run anyway* |
+| Linux, 64-bit | needs X11 or XWayland, ALSA and a font such as Liberation Sans or DejaVu Sans; the dialogs use the desktop portal and `zenity` |
+| macOS 11 or later | the program is not signed: run `xattr -d com.apple.quarantine resafe97` once before opening it |
+
+Only the Windows version has been played so far. The other two are built and started automatically, and reports are welcome.
 
 | Control | Action |
 |---|---|
@@ -59,6 +63,16 @@ directory, next to the executable and in their parent folders; you can also pass
 | Ctrl + S / O / P / Q | save, load, pause and quit, only while exploring |
 
 Games are saved in `saves/` by default. Anything missing or unsupported is written to `resafe97.log` when the program closes.
+
+## Building
+
+You need [Rust](https://rustup.rs). On Linux, also the ALSA headers (`libasound2-dev` on Debian and Ubuntu). Prepare the data as
+explained above, with `Safecracker/` at the root of the repository, and run:
+
+```
+cd engine
+cargo run --release
+```
 
 ## Status
 
@@ -80,6 +94,7 @@ Not confirmed yet:
 | `engine/assets/` | the program's icon, drawn for this project |
 | `engine/tests/` | automated games that check the real thing |
 | `tools/` | Python scripts that extract and prepare the data |
+| `.github/` | automatic builds and releases |
 
 ## Documentation
 

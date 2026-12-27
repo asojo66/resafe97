@@ -1,0 +1,110 @@
+# Builds the packages for Windows, Linux and macOS on every push.
+# A tag such as v1.0.0 also publishes them as a release.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows-x64, targets: x86_64-pc-windows-msvc }
+          # an old system, so that the program also works on distributions that are not recent
+          - { os: ubuntu-22.04, name: linux-x64, targets: x86_64-unknown-linux-gnu }
+          - { os: macos-latest, name: macos-universal, targets: aarch64-apple-darwin x86_64-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: System packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config xvfb
+
+      - name: Unit tests
+        # the tests that need the game skip themselves: there are no game files here
+        run: cargo test --release --locked --manifest-path engine/Cargo.toml
+
+      - name: Build
+        env:
+          # the Windows program must not need the Visual C++ runtime
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          rustup target add ${{ matrix.targets }}
+          for t in ${{ matrix.targets }}; do
+            cargo build --release --locked --manifest-path engine/Cargo.toml --bin resafe97 --target "$t"
+          done
+
+      - name: Package
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' engine/Cargo.toml | head -1)
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "the tag $GITHUB_REF_NAME does not match version $version"; exit 1
+          fi
+          dir="ReSafe97-$version"
+          mkdir -p "$dir" dist
+          case "$RUNNER_OS" in
+            Windows) cp engine/target/x86_64-pc-windows-msvc/release/resafe97.exe "$dir/" ;;
+            Linux) cp engine/target/x86_64-unknown-linux-gnu/release/resafe97 "$dir/" ;;
+            macOS) lipo -create -output "$dir/resafe97" engine/target/*-apple-darwin/release/resafe97
+                   codesign --force --sign - "$dir/resafe97" ;;
+          esac
+          cp -r README.md CHANGELOG.md LICENSE docs tools "$dir/"
+          $(command -v python || command -v python3) .github/third_party.py ${{ matrix.targets }} > "$dir/THIRD-PARTY-LICENSES.txt"
+          test "$("$dir"/resafe97* --version | tr -d '\r')" = "ReSafe97 $version"
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z a "dist/resafe97-$version-${{ matrix.name }}.zip" "$dir"
+          else
+            tar czf "dist/resafe97-$version-${{ matrix.name }}.tar.gz" "$dir"
+          fi
+          echo "dir=$dir" >> "$GITHUB_ENV"
+
+      - name: Open the window
+        # with an empty data folder the program opens its window and then complains about the missing files
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p empty/iso/MEDIA
+          run=(); [ "$RUNNER_OS" = Linux ] && run=(xvfb-run -a)
+          "${run[@]}" "$dir/resafe97" empty 2> errors.txt & pid=$!
+          sleep 10; kill $pid 2>/dev/null || true
+          cat errors.txt; grep -qi "system_win.pal" errors.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: dist/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          # the notes are the section of this version in the changelog
+          awk -v v="## ${GITHUB_REF_NAME#v} " 'index($0 " ", v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          test -s notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "ReSafe97 ${GITHUB_REF_NAME#v}" --notes-file notes.md

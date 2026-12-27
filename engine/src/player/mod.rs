@@ -189,6 +189,7 @@ impl Player {
             parsed: HashMap::new(), exprs: HashMap::new(), rng, log: vec![], verbose: false,
             fb: vec![0; WIN.0 * WIN.1], drawn: vec![], changed: true, last_pump: 0.0, last_update: 0.0, transition: None, fading: false, fades: vec![], grab: None, last_key: 0.0, videos: 0, zoom: qtvr::FOV, fonts: render::fonts(), text_images: HashMap::new(),
         };
+        if p.fonts.is_empty() { p.note("no usable font found: texts will be missing".into()) }
         p.load_movie("SC_ENG", &Value::Int(1))?;
         Ok(p)
     }

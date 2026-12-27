@@ -10,11 +10,12 @@ For anyone who wants to fix a bug, complete a feature or study the data. It help
 - [Adding a Lingo feature](#adding-a-lingo-feature)
 - [Inspection tools](#inspection-tools)
 - [What must not be committed](#what-must-not-be-committed)
+- [Publishing a version](#publishing-a-version)
 - [Pending work](#pending-work)
 
 ## Setup
 
-Prepare the data as explained in the [README](../README.md#preparing-the-data). The code compiles without it, but nothing can be run or
+Prepare the data as explained in the [README](../README.md#installing). The code compiles without it, but nothing can be run or
 tested.
 
 Contents of `extracted/`:
@@ -164,9 +165,20 @@ Never commit, not even with `git add -f`:
 
 If the engine needs a piece of data from the game, `tools/prepare.py` must extract it from each user's copy.
 
+## Publishing a version
+
+`.github/workflows/build.yml` builds the packages for the three systems on every push to `main`; they can be downloaded from the run's
+page. To publish a version:
+
+1. Change `version` in `engine/Cargo.toml`, build so that `Cargo.lock` follows, and add its section to `CHANGELOG.md`.
+2. Push to `main` and wait for the build to pass.
+3. Push a tag with the same number: `git tag v1.0.0` and `git push origin v1.0.0`.
+
+The tag publishes the release with its packages and their checksums. The notes are the section of the changelog.
+
 ## Pending work
 
 - Complete a whole game and check the solution of every puzzle.
 - Try other editions and languages. The scripts provide for English, Italian, German, Swedish, Spanish, French and Dutch.
-- Linux and macOS: the engine looks for the fonts in the Windows folder.
+- Play on Linux and macOS. The programs are built and open their window, but nobody has played with them.
 - Check whether saved games can be exchanged with the original program.
